@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Retro Windows & VN Single Customizer</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        /* 기본 세팅 */
+        body {
+            background-color: #008080;
+            color: #000000;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            box-sizing: border-box;
+            -webkit-touch-callout: none;
+        }
+
+        /* 컨트롤 패널 (상단 설정창) */
+        .control-panel {
+            background: #c0c0c0;
+            border: 2px solid;
+            border-color: #ffffff #0a0a0a #0a0a0a #ffffff;
+            padding: 10px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 12px;
+            font-weight: bold;
+            box-shadow: 1px 1px 0px #000000;
+            width: 100%;
+            max-width: 800px;
+            box-sizing: border-box;
+        }
+        @media (min-width: 600px) {
+            .control-panel {
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 15px;
+            }
+        }
+        .control-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+        }
+        @media (min-width: 600px) {
+            .control-item { width: auto; }
+        }
+        .control-panel input[type="color"] {
+            border: 1px solid #0a0a0a;
+            cursor: pointer;
+            width: 40px;
+            height: 24px;
+        }
+        .control-input-text {
+            border: 1px solid #0a0a0a;
+            padding: 4px;
+            font-size: 12px;
+            flex-grow: 1;
+        }
+
+        /* 메인 윈도우 창 */
+        #capture-area {
+            background: #c0c0c0;
+            width: 100%;
+            max-width: 800px;
+            border: 2px solid;
+            border-color: #ffffff #0a0a0a #0a0a0a #ffffff;
+            box-shadow: 1px 1px 0px #000000;
+            padding: 2px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        /* 타이틀 바 */
+        .title-bar {
+            background: #000080; 
+            color: #ffffff;
+            padding: 4px 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .title-bar-text {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 80%;
+            overflow: hidden;
+        }
+        .title-display {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .title-bar-controls { display: flex; gap: 2px; }
+        .win-btn {
+            background: #c0c0c0;
+            color: #000000;
+            border: 1px solid;
+            border-color: #ffffff #0a0a0a #0a0a0a #ffffff;
+            font-size: 11px;
+            font-weight: bold;
+            width: 16px;
+            height: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 창 내부 본문 */
+        .window-body {
+            padding: 8px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 가로형 메인 이미지 슬롯 */
+        .main-image-section {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #222222;
+            border: 2px solid;
+            border-color: #0a0a0a #ffffff #ffffff #0a0a0a;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            cursor: pointer;
+            z-index: 1;
+        }
+        .main-image-section img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .upload-placeholder {
+            color: #dfdfdf;
+            font-size: 12px;
+            text-align: center;
+            padding: 10px;
+        }
+
+        /* -------------------------------------------------------------
+           [레이아웃 2단 간소화] 학생증A와 대사창만 남긴 직관적 구조
+        ------------------------------------------------------------- */
+        .game-interface-overlay {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            right: 12px;
+            z-index: 5;
+            display: flex;
+            flex-direction: column-reverse; /* 모바일: 대사창이 위, 학생증이 아래 */
+            gap: 10px;
+            pointer-events: none;
+        }
+        .game-interface-overlay * { pointer-events: auto; }
+
+        /* PC 화면 설정 */
+        @media (min-width: 600px) {
+            .game-interface-overlay {
+                flex-direction: row; /* 가로 나열 */
+                justify-content: flex-start;
+                align-items: flex-end;
+                bottom: 20px;
+                left: 20px;
+                right: 20px;
+                gap: 15px;
+            }
+        }
+
+        /* 학생증 슬롯 크기 완벽 고정 */
+        .id-card-slot {
+            background: rgba(255, 255, 255, 0.25);
+            border: 2px solid #ffffff;
+            box-shadow: 0px 3px 8px rgba(0, 0, 0, 0.4);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 3px;
+            cursor: pointer;
+            
+            /* 고정 픽셀 크기 적용 */
+            width: 100px !important;
+            height: 133px !important; 
+            min-width: 100px !important;
+            min-height: 133px !important;
+            max-width: 100px !important;
+            max-height: 133px !important;
+            
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        
+        @media (min-width: 600px) {
+            .id-card-slot {
+                width: 115px !important;
+                height: 153px !important;
+                min-width: 115px !important;
+                min-height: 153px !important;
+                max-width: 115px !important;
+                max-height: 153px !important;
+            }
+        }
+        
+        .id-card-slot img { 
+            width: 100% !important;
+            height: 100% !important;
+            max-width: 100% !important;
+            max-height: 100% !important;
+            object-fit: cover !important; 
+            display: block;
+        }
+
+        .id-placeholder {
+            font-size: 11px;
+            color: #ffffff;
+            text-shadow: 1px 1px 2px #000000;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        /* 미연시 대사창 - 캐릭터 B가 빠져서 공간을 훨씬 넓게 씁니다 */
+        .adv-text-box {
+            position: relative;
+            width: 100%;
+            box-sizing: border-box;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(4px); 
+            border: 2px solid #ffffff;
+            padding: 12px 15px;
+            box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.5);
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1; /* 남은 오른쪽 모든 공간을 차지 */
+        }
+        @media (min-width: 600px) {
+            .adv-text-box { 
+                min-height: 153px; 
+                padding: 15px 20px; 
+            }
+        }
+
+        .adv-name-tag {
+            position: absolute;
+            top: -20px;
+            left: 12px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #ffffff;
+            padding: 1px 10px;
+        }
+        .adv-name-input {
+            background: transparent;
+            border: none;
+            color: #ffff00;
+            font-size: 12px;
+            font-weight: bold;
+            width: 110px;
+            font-family: inherit;
+            text-align: center;
+            outline: none;
+        }
+
+        .adv-textarea {
+            width: 100%;
+            height: 65px;
+            background: transparent;
+            border: none;
+            resize: none;
+            color: #ffffff;
+            font-size: 13px;
+            line-height: 1.5;
+            font-family: inherit;
+            outline: none;
+            padding-top: 4px;
+            box-sizing: border-box;
+        }
+        @media (min-width: 600px) {
+            .adv-textarea { height: 100px; font-size: 14px; }
+        }
+        .adv-textarea::placeholder { color: rgba(255, 255, 255, 0.4); }
+        .adv-next-arrow {
+            position: absolute;
+            bottom: 6px;
+            right: 12px;
+            color: #ffffff;
+            font-size: 10px;
+            animation: blink 1s infinite steps(2, start);
+        }
+        @keyframes blink { to { visibility: hidden; } }
+
+        /* 스티커 기능 */
+        .sticker {
+            position: absolute;
+            width: 75px; 
+            height: auto;
+            cursor: move;
+            z-index: 10;
+            user-select: none;
+            touch-action: none;
+            border: 1px dashed transparent;
+            padding: 4px;
+        }
+        .sticker:hover, .sticker:active, .sticker.active {
+            border: 1px dashed #ffffff;
+            background: rgba(255, 255, 255, 0.15);
+        }
+        .sticker img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .sticker-del-btn {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: #ff0000;
+            color: #fff;
+            border: 1px solid #fff;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 11px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 12;
+        }
+        .sticker:hover .sticker-del-btn, .sticker:active .sticker-del-btn, .sticker.active .sticker-del-btn {
+            display: flex;
+        }
+        .sticker-resize-control {
+            position: absolute;
+            bottom: -24px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            display: none;
+            z-index: 12;
+            cursor: default;
+        }
+        .sticker:hover .sticker-resize-control, .sticker:active .sticker-resize-control, .sticker.active .sticker-resize-control {
+            display: block;
+        }
+        .sticker-resize-control input[type="range"] {
+            width: 100%;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        input[type="file"] { display: none; }
+
+        /* 하단 바 */
+        .bottom-bar {
+            background: #c0c0c0;
+            width: 100%;
+            max-width: 800px;
+            margin-top: 10px;
+            border: 2px solid;
+            border-color: #ffffff #0a0a0a #0a0a0a #ffffff;
+            padding: 8px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        @media (min-width: 600px) {
+            .bottom-bar { flex-direction: row; justify-content: flex-end; }
+        }
+
+        .win-btn-large {
+            background: #c0c0c0;
+            border: 2px solid;
+            border-color: #ffffff #0a0a0a #0a0a0a #ffffff;
+            padding: 8px 16px;
+            font-size: 12px;
+            font-weight: bold;
+            font-family: inherit;
+            cursor: pointer;
+            text-align: center;
+        }
+        .win-btn-large:active { border-color: #0a0a0a #ffffff #ffffff #0a0a0a; }
+        .btn-download { background: #000080; color: #ffffff; border-color: #ffffff #000 #000 #ffffff; }
+    </style>
+</head>
+<body>
+
+    <div class="control-panel">
+        <div class="control-item">
+            <label>🎨 상단 바 색상:</label>
+            <input type="color" id="title-color" value="#000080" oninput="changeTitleColor(this.value)">
+        </div>
+        <div class="control-item">
+            <label>📁 상단 제목 입력:</label>
+            <input type="text" id="title-input-text" class="control-input-text" value="C:\Windows\System32\VN_Single_System.exe" oninput="changeTitleText(this.value)">
+        </div>
+        <div class="control-item">
+            <button class="win-btn-large" style="width:100%;" onclick="document.getElementById('sticker-file-input').click()">✨ 데코 스티커 추가 (크기 조절 가능)</button>
+            <input type="file" id="sticker-file-input" accept="image/*" onchange="addNewSticker(this)">
+        </div>
+    </div>
+
+    <div id="capture-area">
+        <div class="title-bar" id="main-title-bar">
+            <div class="title-bar-text">
+                <span class="title-display" id="title-text-display">C:\Windows\System32\VN_Single_System.exe</span>
+            </div>
+            <div class="title-bar-controls">
+                <div class="win-btn">_</div>
+                <div class="win-btn">□</div>
+                <div class="win-btn">X</div>
+            </div>
+        </div>
+
+        <div class="window-body" id="window-canvas">
+            <label for="main-img-input">
+                <div class="main-image-section" id="main-image-preview">
+                    <div class="upload-placeholder">🖼️ 클릭하여 가로형 메인 이미지 업로드</div>
+                </div>
+            </label>
+            <input type="file" id="main-img-input" accept="image/*" onchange="previewImage(this, 'main-image-preview')">
+
+            <div class="game-interface-overlay">
+                
+                <label for="left-id-input">
+                    <div class="id-card-slot" id="left-id-preview">
+                        <div class="id-placeholder">🪪 학생증 사진<br>업로드</div>
+                    </div>
+                </label>
+                <input type="file" id="left-id-input" accept="image/*" onchange="previewImage(this, 'left-id-preview')">
+
+                <div class="adv-text-box">
+                    <div class="adv-name-tag">
+                        <input type="text" class="adv-name-input" placeholder="캐릭터 이름 입력">
+                    </div>
+                    <textarea class="adv-textarea" placeholder="학생증 B 영역을 완전히 제거하고 가로 넓이를 시원하게 확장했습니다!"></textarea>
+                    <div class="adv-next-arrow">▼</div>
+                </div>
+                
+            </div>
+
+        </div>
+    </div>
+
+    <div class="bottom-bar">
+        <button class="win-btn-large btn-download" onclick="downloadPairFrame()">💾 페어틀 이미지로 다운로드 (.PNG)</button>
+    </div>
+
+    <script>
+        // 이미지 프리뷰
+        function previewImage(input, previewId) {
+            const previewContainer = document.getElementById(previewId);
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    previewContainer.innerHTML = `<img src="${e.target.result}" alt="Preview">`;
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // 제어 기능
+        function changeTitleColor(colorHex) {
+            document.getElementById('main-title-bar').style.background = colorHex;
+        }
+        function changeTitleText(text) {
+            document.getElementById('title-text-display').innerText = text;
+        }
+
+        // 스티커 추가 및 실시간 크기 변형 연동
+        function addNewSticker(input) {
+            const canvas = document.getElementById('window-canvas');
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const stickerDiv = document.createElement('div');
+                    stickerDiv.className = 'sticker';
+                    stickerDiv.style.left = '40px';
+                    stickerDiv.style.top = '40px';
+
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    img.style.pointerEvents = 'none';
+                    stickerDiv.appendChild(img);
+
+                    const delBtn = document.createElement('div');
+                    delBtn.className = 'sticker-del-btn';
+                    delBtn.innerText = 'X';
+                    
+                    const removeSticker = function(ev) {
+                        ev.stopPropagation();
+                        stickerDiv.remove();
+                    };
+                    delBtn.addEventListener('click', removeSticker);
+                    delBtn.addEventListener('touchstart', removeSticker);
+                    stickerDiv.appendChild(delBtn);
+
+                    const resizeControl = document.createElement('div');
+                    resizeControl.className = 'sticker-resize-control';
+                    resizeControl.setAttribute('data-html2canvas-ignore', 'true');
+                    
+                    const rangeInput = document.createElement('input');
+                    rangeInput.type = 'range';
+                    rangeInput.min = '30';  
+                    rangeInput.max = '300'; 
+                    rangeInput.value = '75'; 
+                    
+                    const onResize = function(ev) {
+                        ev.stopPropagation();
+                        stickerDiv.style.width = rangeInput.value + 'px';
+                    };
+                    rangeInput.addEventListener('input', onResize);
+                    rangeInput.addEventListener('touchstart', function(ev){ ev.stopPropagation(); });
+                    rangeInput.addEventListener('touchmove', function(ev){ ev.stopPropagation(); });
+
+                    resizeControl.appendChild(rangeInput);
+                    stickerDiv.appendChild(resizeControl);
+
+                    stickerDiv.addEventListener('touchstart', function() {
+                        document.querySelectorAll('.sticker').forEach(s => s.classList.remove('active'));
+                        stickerDiv.classList.add('active');
+                    });
+
+                    makeElementDraggable(stickerDiv);
+                    canvas.appendChild(stickerDiv);
+                }
+                reader.readAsDataURL(input.files[0]);
+                input.value = '';
+            }
+        }
+
+        function makeElementDraggable(elmnt) {
+            let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+            
+            elmnt.addEventListener('mousedown', dragStart);
+            elmnt.addEventListener('touchstart', dragStart, { passive: false });
+
+            function dragStart(e) {
+                if (e.target.className === 'sticker-del-btn' || e.target.type === 'range') return;
+                
+                if (e.type === 'touchstart') {
+                    pos3 = e.touches[0].clientX;
+                    pos4 = e.touches[0].clientY;
+                } else {
+                    e.preventDefault();
+                    pos3 = e.clientX;
+                    pos4 = e.clientY;
+                }
+
+                document.addEventListener('mousemove', elementDrag);
+                document.addEventListener('touchmove', elementDrag, { passive: false });
+                
+                document.addEventListener('mouseup', closeDragElement);
+                document.addEventListener('touchend', closeDragElement);
+            }
+
+            function elementDrag(e) {
+                let clientX, clientY;
+                
+                if (e.type === 'touchmove') {
+                    e.preventDefault(); 
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+
+                pos1 = pos3 - clientX;
+                pos2 = pos4 - clientY;
+                pos3 = clientX;
+                pos4 = clientY;
+                
+                elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
+                elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
+            }
+
+            function closeDragElement() {
+                document.removeEventListener('mousemove', elementDrag);
+                document.removeEventListener('touchmove', elementDrag);
+                document.removeEventListener('mouseup', closeDragElement);
+                document.removeEventListener('touchend', closeDragElement);
+            }
+        }
+
+        function downloadPairFrame() {
+            const captureArea = document.getElementById('capture-area');
+            document.querySelectorAll('.sticker').forEach(s => s.classList.remove('active'));
+            
+            alert("이미지 캡처 저장을 시작합니다.");
+            
+            html2canvas(captureArea, {
+                useCORS: true,
+                scale: 2, 
+                backgroundColor: null,
+                logging: false
+            }).then(function(canvas) {
+                const link = document.createElement('a');
+                link.download = 'vn_frame_single.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            }).catch(function(error) {
+                alert('다운로드 처리 중 오류 발생: ' + error);
+            });
+        }
+    </script>
+</body>
+</html>
